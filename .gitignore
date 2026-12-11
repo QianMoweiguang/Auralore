@@ -1,0 +1,28 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+*.iml
+.idea/
+
+# 系统
+.DS_Store
+.env
+.env.*
+!.env.example
+tmp/
+*.log
+
+# 发布脚本本地写出来的那一份
+release-out/
+
+# 令牌之类的私密文件：绝不能进仓（仓库是公开的）
+github-token.txt
+*.token
+*.pat
+token.txt
+
+# 仓里发布用的安装包是要进去的：app 就是从这儿取新版本的
+!auralore/apk/*.apk

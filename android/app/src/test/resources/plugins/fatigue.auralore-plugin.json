@@ -1,0 +1,42 @@
+{
+  "format": "auralore-plugin",
+  "name": "疲劳（示例）",
+  "description": "给带「疲劳」标签的角色记疲劳值：每过一天涨一点，正文里写了睡觉就减一点。这是插件制作文档里的示例插件。",
+  "language": "js",
+  "hints": [
+    "带「疲劳」标签的角色才会被这个插件追踪；给一个新角色打上这个标签，就等于把他交给插件管。",
+    "插件面板「疲劳」里能看到每个被绑定角色当前的疲劳值，正文要照着这个值写他的反应。"
+  ],
+  "targets": [
+    "character"
+  ],
+  "constraints": {
+    "maxChangesPerRound": 20,
+    "allowCreate": true,
+    "allowDelete": false,
+    "editableFields": [
+      "organs",
+      "summary"
+    ]
+  },
+  "script": "// 疲劳：给每个被绑定的角色记一个疲劳值。\n// 沙箱是 Rhino（ES5）：只用 var / function，正则可用，JSON 也可用。\nvar TAG = '疲劳';\nvar ORGAN_ID = 'fatigue-state';\nvar ORGAN_NAME = '疲劳';\nvar MAX = 100;      // 上限\nvar STEP = 8;       // 每过一天涨多少\nvar RELIEF = 30;    // 睡一觉减多少\n\nvar CUR_KEY = '';   // 当前日期的 key\nvar BOUND = null;   // 宿主给的绑定名单\n\nfunction str(v) {\n  if (v === null || v === undefined) { return ''; }\n  return String(v);\n}\n\nfunction num(v, dft) {\n  var n = parseInt(v, 10);\n  if (isNaN(n)) { return dft; }\n  return n;\n}\n\n// 宿主给的绑定名单：有谁管谁。名单为空就退回按标签挑。\nfunction boundIds() {\n  if (BOUND === null || BOUND.length === 0) { return null; }\n  var ids = {};\n  for (var i = 0; i < BOUND.length; i++) {\n    var one = BOUND[i];\n    if (!one) { continue; }\n    var id = str(one.id);\n    if (id === '') { continue; }\n    ids[id] = true;\n  }\n  return ids;\n}\n\nfunction hasTag(entry, tag) {\n  var tags = entry.tags || [];\n  for (var i = 0; i < tags.length; i++) {\n    if (str(tags[i]) === tag) { return true; }\n  }\n  return false;\n}\n\nfunction findOrgan(entry) {\n  var organs = entry.organs || [];\n  for (var i = 0; i < organs.length; i++) {\n    var o = organs[i];\n    if (!o) { continue; }\n    if (str(o.id) === ORGAN_ID || str(o.name) === ORGAN_NAME) { return o; }\n  }\n  return null;\n}\n\n// 从状态文本里读回数值：\"62/100｜明显疲惫｜日 cal-1|2026-1-5\"\nfunction valueOf(organ) {\n  if (!organ) { return 0; }\n  var status = str(organ.status);\n  var slash = status.indexOf('/');\n  if (slash <= 0) { return 0; }\n  return num(status.substring(0, slash), 0);\n}\n\n// 从状态文本里读回记账日期：\"日 cal-1|2026-1-5\"\nfunction recordedKeyOf(organ) {\n  if (!organ) { return ''; }\n  var parts = str(organ.status).split('｜');\n  for (var i = 0; i < parts.length; i++) {\n    var piece = parts[i].trim();\n    if (piece.indexOf('日 ') === 0) {\n      return piece.substring(2).trim();\n    }\n  }\n  return '';\n}\n\nfunction parseKey(key) {\n  var at = str(key).lastIndexOf('|');\n  if (at < 0) { return null; }\n  var p = str(key).substring(at + 1).split('-');\n  if (p.length < 3) { return null; }\n  return new Date(num(p[0], 1970), num(p[1], 1) - 1, num(p[2], 1));\n}\n\n// 记账日到今天过了几天\nfunction daysSince(fromKey, toKey) {\n  var a = parseKey(fromKey);\n  var b = parseKey(toKey);\n  if (!a || !b) { return 1; }\n  var ms = b.getTime() - a.getTime();\n  var days = Math.round(ms / 86400000);\n  if (days < 0) { return 0; }\n  return days;\n}\n\nfunction levelText(v) {\n  if (v >= 80) { return '精疲力竭'; }\n  if (v >= 50) { return '明显疲惫'; }\n  if (v >= 20) { return '有点累'; }\n  return '精神饱满';\n}\n\nfunction statusText(v) {\n  if (v < 0) { v = 0; }\n  if (v > MAX) { v = MAX; }\n  return v + '/' + MAX + '｜' + levelText(v) + '｜日 ' + CUR_KEY;\n}\n\n// 这一轮正文里有没有写到睡觉\nfunction sleptInStory(text) {\n  if (!text) { return false; }\n  return /睡[^。！？；，]{0,8}(觉|了|下)|休息[^。！？；，]{0,8}(一会|下来|过)|躺下/.test(text);\n}\n\nfunction transform(input) {\n  CUR_KEY = str(input.currentDateKey);\n  BOUND = input.boundCharacters || [];\n\n  var ids = boundIds();\n  var entries = input.entries || [];\n  var slept = sleptInStory(str(input.storyText));\n  var out = [];\n\n  for (var i = 0; i < entries.length; i++) {\n    var entry = entries[i];\n    if (!entry) { continue; }\n\n    // 只管被绑定的人：名单里有就管，名单没有就按标签挑\n    var mine = (ids === null) ? hasTag(entry, TAG) : (ids[str(entry.id)] === true);\n    if (!mine) {\n      out.push(entry);\n      continue;\n    }\n\n    var organ = findOrgan(entry);\n    var v = valueOf(organ);\n\n    // 过了几天就涨几天；这一轮写了睡觉就抵消\n    var days = daysSince(recordedKeyOf(organ), CUR_KEY);\n    if (slept) {\n      v = v - RELIEF;\n    } else {\n      v = v + STEP * (days > 0 ? days : 1);\n    }\n    if (v < 0) { v = 0; }\n    if (v > MAX) { v = MAX; }\n\n    if (organ) {\n      organ.status = statusText(v);\n    } else {\n      entry.organs = entry.organs || [];\n      entry.organs.push({ id: ORGAN_ID, name: ORGAN_NAME, status: statusText(v) });\n    }\n    out.push(entry);\n  }\n  return out;\n}\n",
+  "bindings": [
+    {
+      "type": "tag",
+      "value": "疲劳"
+    }
+  ],
+  "panels": [
+    {
+      "id": "fatigue",
+      "title": "疲劳",
+      "description": "这个插件在每个被绑定角色身上记下的疲劳值。",
+      "fields": [
+        "organs"
+      ],
+      "items": [
+        "fatigue-state"
+      ]
+    }
+  ]
+}
