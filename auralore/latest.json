@@ -1,0 +1,9 @@
+{
+  "versionCode": 5,
+  "versionName": "V5",
+  "notes": "首次用 git 发布：应用更新 + 搜索 + 素材库多选 + 云端分页",
+  "apkPath": "auralore/apk/auralore.apk",
+  "sha256": "8fc59f293306e83c555b8fad9bfbe3773293178b224bde748d42909f5ad9a136",
+  "size": 19553087,
+  "publishedAt": "2026-12-11T19:30:40.2879639+08:00"
+}
