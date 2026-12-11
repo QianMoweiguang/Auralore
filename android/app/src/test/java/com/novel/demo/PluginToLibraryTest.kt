@@ -5,6 +5,7 @@ import com.novel.demo.data.libraryItemOf
 import com.novel.demo.data.pluginSpecOf
 import com.novel.demo.plugin.PluginCodec
 import com.novel.demo.plugin.PluginSource
+import org.junit.AssumptionViolatedException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -21,7 +22,7 @@ class PluginToLibraryTest {
 
   private fun draftOf(resource: String): PluginCodec.Draft {
     val text = javaClass.getResourceAsStream(resource)?.bufferedReader()?.use { it.readText() }
-      ?: error("缺少测试资源 $resource")
+      ?: throw AssumptionViolatedException("插件文件不随本仓发布，跳过：$resource")
     val result = PluginCodec.readDraft(text)
     assertTrue("应当读得出来：$resource", result is PluginCodec.DraftResult.Ok)
     return (result as PluginCodec.DraftResult.Ok).draft

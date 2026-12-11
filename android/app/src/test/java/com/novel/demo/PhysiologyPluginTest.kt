@@ -12,6 +12,7 @@ import com.novel.demo.plugin.PluginRunSources
 import com.novel.demo.plugin.PluginSpec
 import com.novel.demo.plugin.parsePluginStatus
 import com.novel.demo.data.AppJson
+import org.junit.AssumptionViolatedException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -43,7 +44,7 @@ class PhysiologyPluginTest {
 
   private fun spec(): PluginSpec {
     val text = javaClass.getResourceAsStream(RESOURCE)?.bufferedReader()?.use { it.readText() }
-      ?: error("缺少测试资源 $RESOURCE")
+      ?: throw AssumptionViolatedException("插件文件不随本仓发布，跳过：$RESOURCE")
     val draft = PluginCodec.parseDraft(text) ?: error("插件文件解析失败")
     return PluginSpec(
       id = "physiology",

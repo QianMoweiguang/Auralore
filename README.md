@@ -161,57 +161,10 @@ the interface language (中文 / English) and the theme (light / dark / follow s
   declared them, new entries need a non-empty id, at most `maxChangesPerRound` changes per round, and **a plugin can
   never move the current date**. Plugins the model creates start disabled; when the model rewrites an *imported* plugin
   the change is kept as a pending revision until you compare before / after and approve it.
-- **Bundled plugins**: `plugins/` ships three ready-to-import plugins.
-  - "生理期追踪" (cycle tracking) keeps the cycle of every character tagged `生理期` — cycle day, menstrual / follicular /
-    ovulation / luteal phase, fertile window, hormone and discharge changes — and writes the next 30 days of schedule into
-    the date notes, creating the missing days. The first time a character is bound, the plugin draws that character's own
-    parameters (cycle length 21–35 days, period length, luteal length, secretion factors) and a random cycle day to start
-    on; the draw happens once and is kept from then on. Ovulation follows "cycle length − luteal length" instead of a fixed
-    day 14; tag a character `周期28` to pin the cycle length yourself.
-  - "消化系统" (digestive system) tracks thirst / hunger / bladder / bowel urgency for characters tagged `消化系统`;
-    bladder and bowel urgency at the top cause an accident and reset, thirst or hunger at the top kills;
-    the tags `饮水` / `进食` / `排尿` / `排便` clear the matching one.
-  - "生理系统" (physiology) turns the cycle into a full physiological state for characters tagged `生理系统` or
-    `生理期`. It keeps five cards per character — reproductive cycle (phase, cycle mode, contraception, cramps,
-    hormones, menstrual flow and its instant surge, uterus, lesions, accompanying whole-body signs), vaginal
-    environment (solid and liquid foreign objects with position, viscosity and temperature, retention time, mixed
-    body fluids, drug residue and its form, irritation, discharge, Skene's gland, residual urine, internal pressure,
-    overflow, mucosal integrity, microflora and pH, smell, wall temperature, urethral state and swelling, sampling
-    marks), vaginal shape (length, tightness, dilation, motion, depth reached, cervix contact versus entry, cervical
-    dilation and fixed dilation, uterine cavity objects, hymen, mucosal congestion, pelvic-floor fatigue),
-    sensation (pleasure, pain, fullness, burning, soreness, spasm, dragging, numbness, itching, urge to urinate,
-    foreign-body awareness, cool-warm sensation, refractory period, uterine pressure, urethral irritation, lesion
-    discomfort, overall state) and the vulva (protective product with wear time, panty and outer-garment pressure,
-    dampness, friction, swelling, clitoral / perineal / skin / pubic-hair state, deposits). Every number is a 0–100
-    relative scale plus a short phrase — a writing aid, not a measurement. Names and amounts of foreign objects are
-    decided by the model; actions written into the story (taking something out, washing, douching, sampling, applying
-    a drug) are picked up by the plugin itself, with negated sentences ignored. Retention, arousal, friction and drugs
-    feed back into each other. The plugin's own ledger (baselines, retention hours, absorption caps, overflow totals,
-    aphrodisiac and refractory timers, death flag) lives on a separate organ: it is not shown on the panel but it
-    still drives the state.
-    - The model and the plugin split the fields in two layers: the model only fills the *event-driven* items
-      (foreign objects, drugs, depths, garments, overt sensation changes), while the *derived* items — microflora and
-      pH, smell, wall temperature, congestion, pelvic-floor fatigue, accompanying signs, dragging / itching / numbness
-      / urgency / foreign-body / cool-warm sensation, refractory period, instant flow — are computed by the plugin
-      itself from the other values, and the model may override one only when the story explicitly describes it.
-    - The plugin reads the story sentence by sentence and attributes each clause to a character, so actions like
-      "the doctor swabbed *her*" count even when the name only appears mid-sentence; when the prose name does not
-      match the character at all (a story writing 林岚 for a character tagged `Lin Lan`) a single bound character
-      still gets the whole text. Events found in the prose override what the model answered.
-    - Fields that are usually empty or zero (urethral object, sampling marks, douching, lesions, most medical and
-      extreme items) are hidden from the card until something actually happens; the ledger keeps every number either way.
-    - If the story says a character dies (or the digestion plugin reports it), her cycle numbers are kept and the card
-      ends with "已死亡" instead of being wiped; the death is remembered in the ledger, so she does not come back
-      next round.
-    - At most two characters are processed per round: the ones who show up in the prose first — and one slot is always
-      left for somebody who did not, so two regulars cannot starve the rest. The others take turns.
-      The sandbox gives each panel one million instructions per round and handling one character costs roughly three
-      hundred thousand, so without this cap a project with many tagged characters would blow the budget and the whole
-      round would be wasted. Elapsed time is computed from the last processed round, so a character who was skipped
-      catches up the next time (up to four rounds of short-term decay).
-    - Only the last thousand characters of the prose are read: the host hands over at most four thousand per round and
-      the events of a round are written in its later part — the older text was already counted last round, and scanning
-      all of it is far too expensive for the sandbox's regex engine.
+  The app ships no plugin files of its own: the plugin file format, script contract, sandbox limits, host
+  constraints, panel layout and import flow are all documented in the
+  [plugin authoring guide](docs/插件制作.md) (Chinese), which comes with a ready-to-import example plugin
+  (`plugins/示例-疲劳.auralore-plugin.json`).
 - **Plugin hints**: a plugin file may carry `hints` (at most 8 lines, 200 characters each). Once you enable that plugin the
   hints are appended to the system prompt so the model knows how to cooperate (for example: when a character drinks in the
   story, tag them `饮水`); a disabled plugin injects nothing, and the injected block says plainly that these are the
@@ -291,24 +244,20 @@ the interface language (中文 / English) and the theme (light / dark / follow s
   - The plugin card states "bound characters: ..." directly; a plugin that declares no binding says "the plugin picks people
     in its own script", one that matches nobody says "not bound to anyone yet".
   - The host enforces the declaration: a plugin touching a character it is not bound to is rejected, and the run log says why
-    (for example "plugin 消化系统 is not bound to 旁观者, that change was rejected").
+    (for example "plugin is not bound to 旁观者, that change was rejected").
   - A panel declared by a plugin gets its own tab in the right-hand drawer (titled with the panel): one row per bound
     character, showing the entries that plugin left on them. A panel can use `items` to show only its own entries, so
     organs owned by other plugins never mix in.
-  - Panel states are laid out by value / description / key-value pair / component: the number in `口渴 62/100｜明显口渴`
+  - Panel states are laid out by value / description / key-value pair / component: the number in `value 62/100｜note`
     becomes a progress bar (green when low, amber in the middle, red when high); a key-value pair written as
-    `分泌物：29/100 透明稀薄` (with a number) becomes a small progress bar plus its description; plain ones such as
-    `阶段：卵泡期` become small chips; a key written as `占总分泌物.黏液：45/59` ("group.item") is grouped as a set of
+    `value: 29/100 note` (with a number) becomes a small progress bar plus its description; plain ones such as
+    `state: some phase` become small chips; a key written as `group.item: 45/59` ("group.item") is grouped as a set of
     components, each drawn as "how much of what" with its percentage (45 of 59 = 76%).
-  - The bundled cycle plugin writes it that way: total discharge is recorded on a vaginal-space scale (100 = full),
-    then split into blood, shed tissue, mucus and leucorrhea, each with its share of the total
-    (illustrative values, not measured data). The panel also shows the character's own cycle parameters
-    (cycle length, period length, luteal length, ovulation day, secretion factors, parameter seed).
   - Re-importing a plugin file with the same name asks first: replace it (its id, enabled state and run history stay),
     keep both copies, or cancel — a script you edited yourself is never overwritten silently.
   - Writing `bindings` as a string is the short form of "bind by this tag".
-- **What a plugin writes on a character reaches the model**: the state a plugin records on a character (thirst 12/100, which
-  day of the cycle, ...) goes into the system prompt as a "state left by plugins on characters" section, marked "do not
+- **What a plugin writes on a character reaches the model**: the state a plugin records on a character (a value like 12/100,
+  or a note of its own) goes into the system prompt as a "state left by plugins on characters" section, marked "do not
   ignore and do not rewrite"; before the model writes a turn, the app waits for running plugins to finish, so the model sees
   what the plugin just wrote. Plugins that are off, and plugins bound to nobody, contribute nothing.
 - **A story that slips into the next day is pulled back**: when the model writes the plot into the next day on its own
@@ -330,24 +279,19 @@ the interface language (中文 / English) and the theme (light / dark / follow s
   spells it out: which day the last round was written on, how many days were left empty, which days those were
   (including the diaries the app had written for them), and it tells the model to show the passage of time
   (people get hungry and tired, the season and the light move on).
-- **The model can no longer wipe the plugin's ledger**: what a plugin records on a character (which day of the cycle,
-  the random seed, how thirsty they are) is the plugin's own bookkeeping. When the model rewrites a character entry:
+- **The model can no longer wipe the plugin's ledger**: what a plugin records on a character (its own entries and the
+  random seed it drew) is the plugin's own bookkeeping. When the model rewrites a character entry:
   - the organs the plugin wrote are neither overwritten nor removed by `remove`;
-  - the tags a plugin binds by (such as `生理期` or `消化系统`) survive a wholesale `tags` replacement and are not
+  - the tags a plugin binds by (such as the ones the plugin itself declares) survive a wholesale `tags` replacement and are not
     dropped by `tagsRemove` either — unbinding happens in the plugin panel, not through a state block.
   Characters that are not bound stay fully editable, and nothing is protected while the plugin is switched off.
 - **Plugin values really follow the date**: after the date moves (next day, or a jump), the plugins run immediately and
-  the per-day values (thirst, hunger, cycle day) catch up on the spot. The plugins also run after every round of prose,
+  the per-day values catch up on the spot. The plugins also run after every round of prose,
   so the next round starts from the values they have just written (this run used to be skipped while generation was
   still in flight, which left the plugins effectively never running).
 - **Plugins adjust their values to what the round actually describes**: the host hands the plugin the prose it has just
-  written (`input.storyText`), and the bundled plugins read it:
-  - "Digestion" recognises who drinks, who eats and who goes to the toilet — that value is cleared right away, so
-    forgetting the `饮水` tag no longer lets thirst climb forever; another character's business is not charged to you.
-  - "Cycle tracking" recognises who starts her period (that day counts as the menstrual phase, so blood, mucus and
-    discharge follow) and who has cramps ("痛经" goes into her marker so the model can write the reaction).
-  - "Physiology" recognises a much longer list — sampling, douching, applying or removing a drug, swapping pads and
-    underwear, cervix contact versus entry, death — and its own events win over whatever the model answered.
+  written (`input.storyText`); the plugin reads that text itself, decides what happened in this round and whether to
+  change its own values — and what it recognised in the prose wins over whatever the model answered.
   A manual "run" carries no prose, so the previous round's plot is not counted twice.
 
 ## Interactive section, plot discussion, transitions
@@ -394,9 +338,8 @@ the interface language (中文 / English) and the theme (light / dark / follow s
   asking the model spends the user's own quota.
 - **Plugins can talk to each other**: a plugin publishes to the channels it declared, and plugins subscribed to that
   channel read the messages from `input.messages`. The host orders plugins by dependency, publishers first.
-  The bundled plugins work this way: the digestion plugin reports who died and who emptied their bladder; the
-  physiology plugin then stops advancing a dead character's cycle and clears her residual urine, and the cycle
-  tracker stops tracking the dead too.
+  Plugins work this way: one plugin reports "who died" on a channel, and the plugins subscribed to that channel
+  stop advancing a dead character's state.
 
 ## Docs
 
@@ -415,4 +358,4 @@ android/app/src/main/java/com/novel/demo/
 
 ## License
 
-[MIT](LICENSE), inherited from the upstream chat-demo project.
+[MIT](LICENSE).

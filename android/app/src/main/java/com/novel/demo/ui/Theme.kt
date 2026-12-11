@@ -17,8 +17,7 @@ import androidx.core.view.WindowCompat
 import com.novel.demo.data.ThemePreference
 
 /**
- * 配色取自 chat-demo 的 design token：
- * 品牌蓝 #3964FE、气泡 #EDF3FE、中性字色 #0F1115 / #61666B、细边框 rgba(0,0,0,0.1)。
+ * 配色：品牌蓝 #3964FE、气泡 #EDF3FE、中性字色 #0F1115 / #61666B、细边框 rgba(0,0,0,0.1)。
  */
 private val LightColors = lightColorScheme(
   primary = Color(0xFF3964FE),
@@ -76,7 +75,7 @@ private val DarkColors = darkColorScheme(
   onErrorContainer = Color(0xFFF25A5A),
 )
 
-/** 排版贴近 chat-demo：正文 15/28，引导气泡 14/22，说明文字 12~13。 */
+/** 排版：正文 15/28，引导气泡 14/22，说明文字 12~13。 */
 private val NovelTypography = Typography(
   titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
   titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
